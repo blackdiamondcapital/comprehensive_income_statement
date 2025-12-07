@@ -418,6 +418,72 @@ MAIN_CONCEPTS = {
     "RevenueFromInterest": ["ifrs-full:RevenueFromInterest"],
 }
 
+CHINESE_SUBJECTS = {
+    "Revenue": "營業收入",
+    "RevenueFromInterest": "利息收入合計",
+    "OtherRevenue": "其他收入合計",
+    "OtherGainsLossesNet": "其他利益及損失淨額",
+    "OperatingCosts": "營業成本",
+    "GrossProfitFromOperations": "營業毛利",
+    "SellingExpense": "推銷費用",
+    "AdministrativeExpense": "管理費用",
+    "ResearchAndDevelopmentExpense": "研究發展費用",
+    "NetOtherIncomeExpenses": "其他收益及費損淨額",
+    "ProfitLossFromOperatingActivities": "營業利益",
+    "FinanceCosts": "財務成本淨額",
+    "EquityMethodShareOfProfitLoss": "採用權益法認列之關聯企業及合資損益之份額淨額",
+    "NonoperatingIncomeAndExpenses": "營業外收入及支出合計",
+    "ProfitLossBeforeTax": "繼續營業單位稅前淨利（淨損）",
+    "ProfitLoss": "本期淨利（淨損）",
+    "ProfitLossAttributableToOwnersOfParent": "母公司業主（損）益",
+    "ProfitLossAttributableToNoncontrollingInterests": "非控制權益（損）益",
+    "OCIEquityInstruments": "透過其他綜合損益按公允價值衡量之權益工具投資未實現損益",
+    "EquityMethodOCINotReclassified": "採用權益法認列之關聯企業及合資之其他綜合損益－不重分類至損益之項目",
+    "OCINotReclassifiedTotal": "不重分類至損益之項目總額",
+    "ExchangeDifferencesOnTranslation": "國外營運機構財務報表換算之兌換差額",
+    "EquityMethodOCIReclassified": "採用權益法認列之關聯企業及合資之其他綜合損益之份額－可能重分類至損益之項目",
+    "OCIReclassifiedTotal": "後續可能重分類至損益之項目總額",
+    "OtherComprehensiveIncomeTotal": "其他綜合損益（淨額）",
+    "ComprehensiveIncome": "本期綜合損益總額",
+    "ComprehensiveIncomeAttributableToOwnersOfParent": "母公司業主（綜合損益）",
+    "ComprehensiveIncomeAttributableToNoncontrollingInterests": "非控制權益（綜合損益）",
+    "BasicEarningsLossPerShareTotal": "基本每股盈餘合計",
+    "DilutedEarningsLossPerShareTotal": "稀釋每股盈餘合計",
+}
+
+TARGET_ORDER = [
+    "Revenue",
+    "RevenueFromInterest",
+    "OtherRevenue",
+    "OtherGainsLossesNet",
+    "OperatingCosts",
+    "GrossProfitFromOperations",
+    "SellingExpense",
+    "AdministrativeExpense",
+    "ResearchAndDevelopmentExpense",
+    "NetOtherIncomeExpenses",
+    "ProfitLossFromOperatingActivities",
+    "FinanceCosts",
+    "EquityMethodShareOfProfitLoss",
+    "NonoperatingIncomeAndExpenses",
+    "ProfitLossBeforeTax",
+    "ProfitLoss",
+    "ProfitLossAttributableToOwnersOfParent",
+    "ProfitLossAttributableToNoncontrollingInterests",
+    "OCIEquityInstruments",
+    "EquityMethodOCINotReclassified",
+    "OCINotReclassifiedTotal",
+    "ExchangeDifferencesOnTranslation",
+    "EquityMethodOCIReclassified",
+    "OCIReclassifiedTotal",
+    "OtherComprehensiveIncomeTotal",
+    "ComprehensiveIncome",
+    "ComprehensiveIncomeAttributableToOwnersOfParent",
+    "ComprehensiveIncomeAttributableToNoncontrollingInterests",
+    "BasicEarningsLossPerShareTotal",
+    "DilutedEarningsLossPerShareTotal",
+]
+
 
 def is_main_concept(row):
     concepts = MAIN_CONCEPTS.get(row["target"], [])
@@ -426,14 +492,27 @@ def is_main_concept(row):
 
 df = df[df.apply(is_main_concept, axis=1)]
 
-# 依 target 與 period 排序並重設 index
+# 只保留指定期間 From20250701To20250930，其餘期間去除
+df = df[df["period"] == "From20250701To20250930"].reset_index(drop=True)
+
+# 將 period 欄位統一改成簡化標籤 202503（例如代表 2025 年第 3 季）
+df["period"] = "202503"
+
+# 依 target 與 period 排序並重設 index（此時每個 target 應只剩該期間資料）
+df["target"] = pd.Categorical(df["target"], categories=TARGET_ORDER, ordered=True)
 df = df.sort_values(["target", "period"]).reset_index(drop=True)
 df = df.groupby("target").head(4).reset_index(drop=True)
+
+# 產生中文科目欄位
+df["科目"] = df["target"].map(CHINESE_SUBJECTS)
+
+# 最終只保留需要輸出的欄位
+df = df[["target", "科目", "period", "scaled_value"]]
 
 # 顯示抓到的內容（全部）
 pd.set_option("display.max_columns", None)
 print("擷取到的目標項目：")
-print(df[["target","name_attr","period","value_text","numeric_value","scale","scaled_value","unitref"]])
+print(df)
 
 # 僅顯示特定綜合損益 / 淨利與 EPS 相關項目
 #print(df[df["target"] == "ExchangeDifferencesOnTranslation"])
